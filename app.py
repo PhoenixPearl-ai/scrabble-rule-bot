@@ -7,11 +7,13 @@ st.set_page_config(page_title="Scrabble Rule Master", page_icon="🔠")
 st.title("🔠 Scrabble Rule Master")
 st.caption("Your friendly, definitive guide to Scrabble rules, scoring, and vocabulary disputes.")
 
-# 2. Add an input box in the sidebar for your API Key
-api_key = st.sidebar.text_input("Enter your Gemini API Key", type="password")
+# 2. Securely fetch the API key from Streamlit's background Secrets vault
+# Streamlit shares secrets as environment variables, which the Google GenAI client automatically detects.
+if "GEMINI_API_KEY" in st.secrets:
+    import os
+    os.environ["GEMINI_API_KEY"] = st.secrets["GEMINI_API_KEY"]
 
 # 3. Define the Scrabble Knowledge Base (Grounding Context)
-# This acts as the "textbook" the AI must look at before answering.
 SCRABBLE_RULES_CONTEXT = """
 OFFICIAL SCRABBLE RULES & KNOWLEDGE BASE:
 - Setup: The board has 225 squares. There are 100 tiles total in a standard game.
@@ -35,54 +37,46 @@ OFFICIAL SCRABBLE RULES & KNOWLEDGE BASE:
 - Challenges: If a challenged word is illegal, the player takes their tiles back and loses their turn. If it is legal, the challenger loses their next turn.
 """
 
-# 4. Initialize Chat History in the Browser's Session Memory
+# 4. Initialize Chat History
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-# Display previous chat messages from history
+# Display previous chat messages
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
 # 5. Handle User Input
-if prompt := st.chat_input("Ask a Scrabble rule question (e.g., 'How points is Z worth?' or 'What is a Bingo?')"):
+if prompt := st.chat_input("Ask a Scrabble rule question..."):
     
-    # Display user's message immediately
     with st.chat_message("user"):
         st.markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
-    # Guard rail: Make sure they provided an API key
-    if not api_key:
-        st.error("Please enter your Gemini API Key in the sidebar to get an answer!")
-    else:
-        # Initialize the Google GenAI client
-        client = genai.Client(api_key=api_key)
+    # Initialize the Google GenAI client (it will automatically grab the key we set in step 2)
+    try:
+        client = genai.Client()
         
-        # Craft the instructions combining the knowledge base and the user's question
         system_instruction = (
             "You are an expert Scrabble Arbiter. Your job is to answer questions strictly using the provided Scrabble Rules context. "
             "If the answer cannot be confidently deduced from the context, politely state that you don't know based on the official basic rules. "
             f"Here is your source material:\n{SCRABBLE_RULES_CONTEXT}"
         )
 
-        # Show a loading spinner while waiting for the AI response
         with st.chat_message("assistant"):
             with st.spinner("Consulting the rulebook..."):
-                try:
-                    response = client.models.generate_content(
-                        model='gemini-2.5-flash',
-                        contents=prompt,
-                        config=types.GenerateContentConfig(
-                            system_instruction=system_instruction,
-                            temperature=0.2, # Low temperature keeps it precise and factual
-                        )
+                response = client.models.generate_content(
+                    model='gemini-2.5-flash',
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        temperature=0.2,
                     )
-                    
-                    # Render response and save it to history
-                    answer = response.text
-                    st.markdown(answer)
-                    st.session_state.messages.append({"role": "assistant", "content": answer})
-                    
-                except Exception as e:
-                    st.error(f"An error occurred: {e}")
+                )
+                
+                answer = response.text
+                st.markdown(answer)
+                st.session_state.messages.append({"role": "assistant", "content": answer})
+                
+    except Exception as e:
+
