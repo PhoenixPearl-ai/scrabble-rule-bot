@@ -79,4 +79,4 @@ if prompt := st.chat_input("Ask a Scrabble rule question..."):
                 st.session_state.messages.append({"role": "assistant", "content": answer})
                 
     except Exception as e:
-
+        st.error("The app's AI brain couldn't start up. Please check that your GEMINI_API_KEY is correctly saved in your Streamlit Cloud Secrets settings panel!")
