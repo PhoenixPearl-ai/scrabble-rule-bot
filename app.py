@@ -7,13 +7,7 @@ st.set_page_config(page_title="Scrabble Rule Master", page_icon="🔠")
 st.title("🔠 Scrabble Rule Master")
 st.caption("Your friendly, definitive guide to Scrabble rules, scoring, and vocabulary disputes.")
 
-# 2. Securely fetch the API key from Streamlit's background Secrets vault
-# Streamlit shares secrets as environment variables, which the Google GenAI client automatically detects.
-if "GEMINI_API_KEY" in st.secrets:
-    import os
-    os.environ["GEMINI_API_KEY"] = st.secrets["GEMINI_API_KEY"]
-
-# 3. Define the Scrabble Knowledge Base (Grounding Context)
+# 2. Define the Scrabble Knowledge Base (Grounding Context)
 SCRABBLE_RULES_CONTEXT = """
 OFFICIAL SCRABBLE RULES & KNOWLEDGE BASE:
 - Setup: The board has 225 squares. There are 100 tiles total in a standard game.
@@ -37,7 +31,7 @@ OFFICIAL SCRABBLE RULES & KNOWLEDGE BASE:
 - Challenges: If a challenged word is illegal, the player takes their tiles back and loses their turn. If it is legal, the challenger loses their next turn.
 """
 
-# 4. Initialize Chat History
+# 3. Initialize Chat History
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
@@ -46,16 +40,18 @@ for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
-# 5. Handle User Input
+# 4. Handle User Input
 if prompt := st.chat_input("Ask a Scrabble rule question..."):
     
     with st.chat_message("user"):
         st.markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
-    # Initialize the Google GenAI client (it will automatically grab the key we set in step 2)
+    # 5. Initialize the AI client directly using the Secrets Vault
     try:
-        client = genai.Client()
+        # We fetch the secret directly and hand it to the client constructor
+        secret_key = st.secrets["GEMINI_API_KEY"]
+        client = genai.Client(api_key=secret_key)
         
         system_instruction = (
             "You are an expert Scrabble Arbiter. Your job is to answer questions strictly using the provided Scrabble Rules context. "
